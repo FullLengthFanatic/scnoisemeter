@@ -35,6 +35,7 @@ Usage examples
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import logging
 import re as _re
@@ -390,6 +391,9 @@ def _resolve_tss_sites(
       fantom5  FANTOM5 phase 1+2 CAGE peaks (hg38)
       none     Return empty list; TSS metric is disabled.
 
+    A failed download of the atlas is not fatal: a warning is shown and the
+    empty list is returned, as with *none*.
+
     Returns a list of resolved path strings (may be empty).
     """
     if tss_sites_arg:
@@ -397,7 +401,20 @@ def _resolve_tss_sites(
     if tss_db.lower() == "none":
         return []
     # fantom5 (default)
-    path = fetch_fantom5_cage_peaks(offline=offline)
+    try:
+        path = fetch_fantom5_cage_peaks(offline=offline)
+    except (OSError, RuntimeError, http.client.HTTPException) as exc:
+        # --offline with an empty cache is the user's own choice: keep the error.
+        if offline:
+            raise
+        _msg = (
+            f"The FANTOM5 CAGE peak atlas could not be downloaded ({exc}). "
+            "The run continues without the TSS metrics. Rerun later, pass "
+            "--tss-sites with a local BED file, or pass --tss-db none."
+        )
+        logger.warning(_msg)
+        click.echo(f"\nWarning: {_msg}", err=True)
+        return []
     return [str(path)]
 
 

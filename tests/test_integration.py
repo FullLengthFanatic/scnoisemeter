@@ -369,3 +369,19 @@ class TestCellTable:
             assert abs(total - 1.0) < 1e-6, (
                 f"read fracs for barcode {bc} sum to {total}, expected 1.0"
             )
+
+
+def test_annotation_cache_that_does_not_load_is_rebuilt(tiny_gtf, tmp_path):
+    """A cache pickle written by another environment must not stop the run."""
+    from scnoisemeter.modules.annotation import _cache_path, _load_cache
+
+    gtf = tmp_path / "tiny.gtf"
+    gtf.write_text(Path(tiny_gtf).read_text())
+    cache = _cache_path(gtf, [], None)
+    cache.write_bytes(b"not a gzip pickle")
+
+    index = build_annotation_index(gtf, cache=True)
+
+    fresh = build_annotation_index(gtf, cache=False)
+    assert len(index.exons_plus) == len(fresh.exons_plus)
+    assert len(_load_cache(cache).exons_plus) == len(fresh.exons_plus)

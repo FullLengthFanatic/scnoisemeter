@@ -7,6 +7,20 @@ reported number says so here.
 
 ## Unreleased
 
+### Fixed
+
+- A run no longer stops when the FANTOM5 CAGE peak atlas cannot be downloaded.
+  With the default `--tss-db fantom5` and an empty cache, a server that did not
+  answer ended the run with an error; the RIKEN server did not answer on 18
+  and 19 December 2026. The run now shows a warning and continues without
+  the TSS metrics, as with `--tss-db none`. `--offline` with an empty cache
+  still stops, as before.
+
+- An annotation cache that cannot be loaded is rebuilt. The cache next to the
+  GTF is a pickle, and one written by another environment could fail to load
+  (it asked for a package that the current environment did not have), which
+  stopped the run. No reported value changes.
+
 ### Docs
 
 - The README states the system requirements (Linux, the Python versions of the

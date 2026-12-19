@@ -31,6 +31,7 @@ from scnoisemeter.cli import (
     _check_version_consistency,
     _resolve_gtf,
     _resolve_polya_sites,
+    _resolve_tss_sites,
 )
 
 
@@ -272,6 +273,33 @@ class TestResolvePolySites:
 
         assert version == 42
         assert source == "auto-downloaded"
+
+
+# ---------------------------------------------------------------------------
+# _resolve_tss_sites — a failed download of the atlas is not fatal
+# ---------------------------------------------------------------------------
+
+class TestResolveTssSites:
+
+    def test_download_failure_continues_without_tss(self, capsys):
+        """The server of the CAGE atlas being down must not stop a run."""
+        import urllib.error
+        with patch("scnoisemeter.cli.fetch_fantom5_cage_peaks",
+                   side_effect=urllib.error.URLError("timed out")):
+            assert _resolve_tss_sites((), tss_db="fantom5") == []
+        assert "without the TSS metrics" in capsys.readouterr().err
+
+    def test_offline_with_empty_cache_still_fails(self):
+        """--offline is the user's own choice, so its error is kept."""
+        with patch("scnoisemeter.cli.fetch_fantom5_cage_peaks",
+                   side_effect=RuntimeError("No cached FANTOM5 CAGE atlas found")):
+            with pytest.raises(RuntimeError):
+                _resolve_tss_sites((), tss_db="fantom5", offline=True)
+
+    def test_user_supplied_sites_bypass_the_download(self):
+        with patch("scnoisemeter.cli.fetch_fantom5_cage_peaks") as mock_fetch:
+            assert _resolve_tss_sites(("my_tss.bed",)) == ["my_tss.bed"]
+        mock_fetch.assert_not_called()
 
 
 # ---------------------------------------------------------------------------
