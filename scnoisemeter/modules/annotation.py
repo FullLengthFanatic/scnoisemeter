@@ -171,7 +171,14 @@ def build_annotation_index(
 
     if cache and cache_path.exists():
         logger.info("Loading annotation index from cache: %s", cache_path)
-        return _load_cache(cache_path)
+        try:
+            return _load_cache(cache_path)
+        except Exception as exc:
+            # A pickle written by another environment may not load here.
+            logger.warning(
+                "Annotation cache %s could not be loaded (%s); rebuilding it.",
+                cache_path, exc,
+            )
 
     logger.info("Building annotation index from GTF: %s", gtf_path.name)
     index = _build(gtf_path, repeats_path, exclude_biotypes)

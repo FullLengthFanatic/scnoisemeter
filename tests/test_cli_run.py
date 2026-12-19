@@ -11,6 +11,8 @@ set shipped unnoticed.
 from __future__ import annotations
 
 import json
+import urllib.error
+from unittest.mock import patch
 
 from click.testing import CliRunner
 
@@ -83,3 +85,13 @@ def test_cell_barcodes_matching_nothing_stops_the_run(tiny_bam, tiny_gtf, tmp_pa
     assert result.exit_code != 0
     assert "0 reads remain" in result.output
     assert not (out / "tiny.read_metrics.tsv").exists()
+
+
+def test_run_completes_when_the_tss_atlas_cannot_be_downloaded(tiny_bam, tiny_gtf, tmp_path):
+    """A first run on a day the FANTOM5 server is down used to stop with an error."""
+    with patch("scnoisemeter.cli.fetch_fantom5_cage_peaks",
+               side_effect=urllib.error.URLError("timed out")):
+        result, out = _run(tiny_bam, tiny_gtf, tmp_path, "--tss-db", "fantom5")
+    assert result.exit_code == 0, result.output
+    assert "without the TSS metrics" in result.output
+    assert (out / "tiny.read_metrics.tsv").exists()
